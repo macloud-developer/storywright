@@ -45,25 +45,59 @@ export async function discoverStories(config: StorywrightConfig, cwd: string): P
   }
 
   const raw = JSON.parse(await fs.readFile(indexPath, "utf-8"));
-  const indexJson = normalizeStoryIndex(raw, config.storybook.compatibility);
+  const indexJson = normalizeStoryIndex(raw);
 
   // Version check
   if (indexJson.v < 4) {
     throw new Error(
-      "Storybook 7.x or earlier is not supported. Storywright requires Storybook 8 or later.\n\nError code: SW_E_STORYBOOK_UNSUPPORTED",
+      `Storybook 7.x or earlier is not supported. Storywright requires Storybook ${MIN_STORYBOOK_MAJOR} or later.\n\nError code: SW_E_STORYBOOK_UNSUPPORTED`,
+    );
+  }
+
+  const storybookVersion = await detectStorybookVersion(staticDir);
+  if (storybookVersion && !isSupportedStorybook(storybookVersion)) {
+    logger.warn(
+      `Storybook ${storybookVersion} detected. Storywright supports Storybook ${MIN_STORYBOOK_MAJOR} or later; older versions are not tested and may not work.`,
     );
   }
 
   return indexJson;
 }
 
+/** Oldest Storybook major version that Storywright is tested against. */
+export const MIN_STORYBOOK_MAJOR = 10;
+
 /**
- * Parse Storybook index.json (v8+).
+ * Storybook version that produced a static build, read from the
+ * `project.json` that `storybook build` writes. Returns `undefined` when it
+ * cannot be determined (no file, or a build that does not record it); the
+ * index format alone does not tell Storybook 8, 9 and 10 apart.
  */
-function normalizeStoryIndex(
-  raw: Record<string, unknown>,
-  _compatibility: "auto" | "v8",
-): StoryIndex {
+export async function detectStorybookVersion(staticDir: string): Promise<string | undefined> {
+  try {
+    const project: unknown = JSON.parse(
+      await fs.readFile(path.join(staticDir, "project.json"), "utf-8"),
+    );
+    if (project && typeof project === "object" && "storybookVersion" in project) {
+      const { storybookVersion } = project;
+      return typeof storybookVersion === "string" ? storybookVersion : undefined;
+    }
+  } catch {
+    // not a static build, or project.json was not written
+  }
+  return undefined;
+}
+
+export function isSupportedStorybook(version: string): boolean {
+  const major = Number.parseInt(version, 10);
+  // A version that cannot be parsed is not treated as unsupported
+  return Number.isNaN(major) || major >= MIN_STORYBOOK_MAJOR;
+}
+
+/**
+ * Parse Storybook index.json.
+ */
+function normalizeStoryIndex(raw: Record<string, unknown>): StoryIndex {
   const version = typeof raw.v === "number" ? raw.v : 0;
   const entries = (raw.entries ?? {}) as Record<string, Story>;
 

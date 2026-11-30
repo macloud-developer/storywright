@@ -18,12 +18,13 @@ Storywright captures screenshots from Storybook stories, compares them with base
 - Baseline storage: local filesystem or S3 adapter
 - CI-friendly workflow with sharding and merge report
 - Configurable hooks (`beforeScreenshot` / `afterScreenshot`)
+- Play functions are awaited before the screenshot, and failing stories are reported as errors
 - Programmatic API for custom integrations
 
 ## Requirements
 
-- Node.js `>=20`
-- Storybook `>=8` (recommended)
+- Node.js `>=22`
+- Storybook `>=10`
 - Playwright `>=1.45`
 
 ## Quick Start

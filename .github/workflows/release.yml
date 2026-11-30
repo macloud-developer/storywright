@@ -18,10 +18,9 @@ jobs:
       pull-requests: write
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: voidzero-dev/setup-vp@v1.21.1
         with:
-          node-version: "22"
           cache: true
       - name: Upgrade npm for OIDC trusted publishing
         run: |

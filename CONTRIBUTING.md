@@ -51,7 +51,9 @@ pnpm run vrt:update               # ベースライン作成
 pnpm run vrt:test                 # 比較
 ```
 
-ストーリーの一覧と用途は [examples/storybook/README.md](./examples/storybook/README.md) を参照してください。CI では実行していません。
+まとめて確認する場合は `node scripts/e2e.mjs` を実行します。出力を消してから、ベースライン作成・比較・失敗するストーリーの報告までを検査します。CI の `E2E (Storybook example)` ジョブでも同じスクリプトを実行しています。
+
+ストーリーの一覧と用途は [examples/storybook/README.md](./examples/storybook/README.md) を参照してください。
 
 ### Push 前の確認事項
 

@@ -30,14 +30,15 @@ Storywright captures screenshots from Storybook stories, compares them with base
 - Quick start with `npx @storywright/cli test`
 - Diff-only test selection from git changes
 - Multi-browser execution (Chromium, Firefox, WebKit)
+- Play functions are awaited before the screenshot, and failing stories are reported as errors
 - HTML report generation (`summary.json` + `index.html`)
 - Baseline storage: local filesystem or S3 adapter
 - CI-friendly workflow with sharding and merge report
 
 ## Requirements
 
-- Node.js `>=20`
-- Storybook `>=8` (recommended)
+- Node.js `>=22`
+- Storybook `>=10`
 - Playwright `>=1.45`
 
 ## Quick Start
@@ -71,7 +72,6 @@ export default defineConfig({
   storybook: {
     staticDir: "storybook-static",
     buildCommand: "npx storybook build --stats-json",
-    compatibility: "auto", // auto | v8
   },
 
   browsers: ["chromium", "webkit"],
@@ -147,6 +147,19 @@ export default defineConfig({
 `page` is the Playwright `Page`, and `story` is `{ id, title, name }`. A hook that throws marks the story as an **Error** in the report.
 
 Hooks run inside Playwright worker processes, which load them from the config file. Define them in `storywright.config.{ts,js,mjs}`; hooks passed programmatically to `createStorywright()` cannot be used.
+
+## Play Functions
+
+Storywright waits for Storybook to finish rendering a story, including its [play function](https://storybook.js.org/docs/writing-stories/play-function), before taking the screenshot. The screenshot therefore shows the state the play function leaves behind.
+
+A story is reported as an **Error**, and no screenshot is taken, when:
+
+- its play function throws (for example a failing `expect`)
+- an unhandled error occurs while the play function runs
+- the story fails to render
+- the story does not exist in the Storybook build
+
+Storybook's error screen is never captured or saved as a baseline. A play function has as long as `timeout.test` to finish.
 
 ## CLI
 
@@ -252,7 +265,7 @@ export default defineConfig({
 - `2`: execution error (the run itself failed, e.g. invalid config, Storybook build failure, unreachable baseline storage)
 - `130`: interrupted
 
-A story that fails on its own (timeout, render error, failing hook) is shown as **Error** in the report, separately from new stories and diffs, and the run still exits with `1`.
+A story that fails on its own (timeout, render error, failing play function, failing hook) is shown as **Error** in the report, separately from new stories and diffs, and the run still exits with `1`.
 
 ## Baseline Storage
 

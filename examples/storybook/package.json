@@ -9,7 +9,8 @@
     "build-storybook": "storybook build --stats-json",
     "vrt:update": "storywright update --all",
     "vrt:test": "storywright test",
-    "vrt:failures": "STORYWRIGHT_INCLUDE_FAILURES=1 storywright test"
+    "vrt:failures": "STORYWRIGHT_INCLUDE_FAILURES=1 storywright test",
+    "e2e": "node scripts/e2e.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",

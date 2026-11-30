@@ -42,7 +42,6 @@ export interface StorybookConfig {
   staticDir: string;
   buildCommand: string;
   url?: string;
-  compatibility: "auto" | "v8";
 }
 
 export interface ScreenshotConfig {
