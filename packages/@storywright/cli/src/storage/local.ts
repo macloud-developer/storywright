@@ -43,14 +43,20 @@ export class LocalStorageAdapter implements StorageAdapter {
    * Binary-safe (PNG files) via `encoding: 'buffer'`.
    */
   async downloadFromGit(branch: string, destDir: string, cwd: string): Promise<void> {
-    const gitPath = this.baselineDir.split(path.sep).join("/");
+    // Normalized so "./.storywright/baselines/" and ".storywright/baselines"
+    // both match the paths git prints.
+    const gitPath = path.posix
+      .normalize(this.baselineDir.split(path.sep).join("/"))
+      .replace(/\/+$/, "");
 
     let lsOutput: string;
     try {
+      // Paths are printed relative to `cwd`. -z avoids quoting of non-ASCII
+      // names (story titles are used as directory names).
       const result = await execFileAsync(
         "git",
-        ["ls-tree", "-r", "--name-only", branch, "--", gitPath],
-        { cwd },
+        ["ls-tree", "-r", "--name-only", "-z", branch, "--", gitPath],
+        { cwd, maxBuffer: 50 * 1024 * 1024 },
       );
       lsOutput = result.stdout;
     } catch (error) {
@@ -59,19 +65,19 @@ export class LocalStorageAdapter implements StorageAdapter {
       );
     }
 
-    const files = lsOutput.trim().split("\n").filter(Boolean);
+    const files = lsOutput.split("\0").filter(Boolean);
     if (files.length === 0) {
       return;
     }
 
     await fs.mkdir(destDir, { recursive: true });
 
-    const posixBaselineDir = this.baselineDir.split(path.sep).join("/").replace(/\/+$/, "");
-
     for (const file of files) {
       let content: Buffer;
       try {
-        const result = await execFileAsync("git", ["show", `${branch}:${file}`], {
+        // "./" makes the path relative to `cwd`; a bare "<rev>:<path>" is
+        // resolved from the repository root and fails in a subdirectory.
+        const result = await execFileAsync("git", ["show", `${branch}:./${file}`], {
           cwd,
           encoding: "buffer" as unknown as BufferEncoding,
           maxBuffer: 50 * 1024 * 1024,
@@ -83,7 +89,7 @@ export class LocalStorageAdapter implements StorageAdapter {
         );
       }
 
-      const relativePath = file.slice(posixBaselineDir.length + 1);
+      const relativePath = path.posix.relative(gitPath, file);
       const destPath = path.join(destDir, ...relativePath.split("/"));
       await fs.mkdir(path.dirname(destPath), { recursive: true });
       await fs.writeFile(destPath, content);

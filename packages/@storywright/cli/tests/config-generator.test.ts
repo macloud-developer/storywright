@@ -1,6 +1,14 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { DEFAULT_CONFIG } from "../src/config/defaults.js";
-import { generatePlaywrightConfig } from "../src/playwright/config-generator.js";
+import {
+  generatePlaywrightConfig,
+  generateReporterWrapper,
+} from "../src/playwright/config-generator.js";
 
 const baseOptions = {
   tmpDir: "/tmp/test",
@@ -82,5 +90,35 @@ describe("generatePlaywrightConfig", () => {
   it("should include global testMatch when testMatchByBrowser is not provided", () => {
     const result = generatePlaywrightConfig(DEFAULT_CONFIG, baseOptions);
     expect(result).toContain("testMatch: 'storywright-*.spec.ts'");
+  });
+});
+
+describe("generateReporterWrapper", () => {
+  it("produces a loadable module for paths with spaces, quotes, '#' and non-ASCII characters", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "storywright-wrapper-"));
+    try {
+      const awkwardDir = path.join(root, "my project's #1 レポート");
+      fs.mkdirSync(awkwardDir);
+      const reporterPath = path.join(awkwardDir, "reporter.js");
+      fs.writeFileSync(
+        reporterPath,
+        "export default class { constructor(options) { this.options = options; } }\n",
+      );
+      const outputDir = path.join(awkwardDir, "report");
+
+      const wrapperPath = path.join(root, "reporter.mjs");
+      fs.writeFileSync(wrapperPath, generateReporterWrapper(reporterPath, outputDir));
+
+      // Loaded by a real Node process, as Playwright does (the test runner's
+      // own module loader rewrites import specifiers).
+      const script = `import Wrapper from ${JSON.stringify(pathToFileURL(wrapperPath).href)};
+process.stdout.write(JSON.stringify(new Wrapper().options));`;
+      const stdout = execFileSync(process.execPath, ["--input-type=module", "--eval", script], {
+        encoding: "utf-8",
+      });
+      expect(JSON.parse(stdout)).toEqual({ outputDir });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -131,7 +132,7 @@ export function buildEntry(
   const titleParts = result.title.split(": ");
   const storyTitle = titleParts[0] ?? result.title;
   const variant = titleParts.slice(1).join(": ") || "default";
-  const sanitizedName = result.title.replace(/[^a-zA-Z0-9-_]/g, "-").toLowerCase();
+  const assetName = assetBaseName(result.title);
 
   const imageAttachments = result.attachments.filter(
     (a) => a.path && a.contentType.startsWith("image/"),
@@ -152,7 +153,7 @@ export function buildEntry(
   for (const attachment of result.attachments) {
     if (!attachment.path) continue;
     const ext = path.extname(attachment.path);
-    const destName = `${sanitizedName}-${result.project}${ext}`;
+    const destName = `${assetName}-${result.project}${ext}`;
 
     if (attachment.name.includes("expected")) {
       const dest = path.join(assetsDir, "expected", destName);
@@ -170,6 +171,17 @@ export function buildEntry(
   }
 
   return entry;
+}
+
+/**
+ * File name stem for a test's report images. Sanitizing alone is lossy
+ * ("Form/Input" and "Form-Input" collapse to the same name, and non-ASCII
+ * titles collapse to dashes), so a hash of the original title keeps it unique.
+ */
+export function assetBaseName(title: string): string {
+  const sanitized = title.replace(/[^a-zA-Z0-9-_]/g, "-").toLowerCase();
+  const hash = createHash("sha1").update(title).digest("hex").slice(0, 8);
+  return `${sanitized}-${hash}`;
 }
 
 function copyFileIfExists(src: string, dest: string): void {
