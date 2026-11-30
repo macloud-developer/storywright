@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 import type { Page } from "@playwright/test";
+import { recordStoryState, type StoryWindow } from "./story-state.js";
 
 export interface StabilizeOptions {
   freezeTime: string;
@@ -8,12 +9,17 @@ export interface StabilizeOptions {
   disableAnimations: boolean;
 }
 
+/** How long to wait for Storybook to create its channel before giving up on it. */
+const CHANNEL_TIMEOUT = 10000;
+
 /**
  * Pre-navigation page setup for reproducible screenshots.
  * Must be called BEFORE page.goto().
  */
 export async function initPage(page: Page, options: StabilizeOptions): Promise<void> {
   await page.clock.install({ time: new Date(options.freezeTime) });
+
+  await page.addInitScript(recordStoryState);
 
   await page.addInitScript((seed: number) => {
     let s = seed;
@@ -36,21 +42,33 @@ export async function stabilizePage(page: Page, options: StabilizeOptions): Prom
     });
   }
 
-  // Wait for story to render: content inside #storybook-root OR portal content on body
-  await page.waitForFunction(
-    () => {
-      const root = document.getElementById("storybook-root");
-      if (!root) return false;
-      if (root.childElementCount > 0) return true;
-      for (const el of document.body.children) {
-        if (el.tagName === "SCRIPT" || el.id === "storybook-root" || el.id === "storybook-docs")
-          continue;
-        return true;
-      }
-      return false;
-    },
-    { timeout: 10000 },
-  );
+  // Wait for Storybook to finish the story, including its play function. A
+  // story that fails to render, or whose play function fails, is not captured:
+  // the screenshot would show Storybook's error screen.
+  const storyHooked = await waitForStory(page);
+
+  if (!storyHooked) {
+    // No Storybook channel (initPage was not called, or the page is not a
+    // Storybook preview): fall back to waiting for content inside
+    // #storybook-root OR portal content on body.
+    console.warn(
+      "[storywright] could not connect to Storybook to track rendering; play functions are not awaited and story errors are not detected",
+    );
+    await page.waitForFunction(
+      () => {
+        const root = document.getElementById("storybook-root");
+        if (!root) return false;
+        if (root.childElementCount > 0) return true;
+        for (const el of document.body.children) {
+          if (el.tagName === "SCRIPT" || el.id === "storybook-root" || el.id === "storybook-docs")
+            continue;
+          return true;
+        }
+        return false;
+      },
+      { timeout: 10000 },
+    );
+  }
 
   // Wait for web fonts to finish loading
   await page.waitForFunction(() => document.fonts.ready);
@@ -115,4 +133,41 @@ export async function stabilizePage(page: Page, options: StabilizeOptions): Prom
 
   // Final stabilization delay for layout shifts
   await page.waitForTimeout(200);
+}
+
+/**
+ * Wait until Storybook reports that the story has been rendered and its play
+ * function has completed. Throws when Storybook reports a failure instead.
+ *
+ * Returns false when the page has no Storybook channel to listen to, in which
+ * case the caller has to decide on its own when the story is ready.
+ *
+ * There is no timeout on the wait itself: a play function may take as long as
+ * the test timeout allows.
+ */
+async function waitForStory(page: Page): Promise<boolean> {
+  const hooked = await page
+    .waitForFunction(() => (window as StoryWindow).__STORYWRIGHT_STORY__?.hooked === true, null, {
+      timeout: CHANNEL_TIMEOUT,
+    })
+    .then(
+      () => true,
+      () => false,
+    );
+  if (!hooked) return false;
+
+  await page.waitForFunction(
+    () => (window as StoryWindow).__STORYWRIGHT_STORY__?.status !== "pending",
+    null,
+    { timeout: 0 },
+  );
+
+  const errors = await page.evaluate(() => {
+    const state = (window as StoryWindow).__STORYWRIGHT_STORY__;
+    return state?.status === "error" ? state.errors : [];
+  });
+  if (errors.length > 0) {
+    throw new Error(`${errors.join("\n\n")}\n\nError code: SW_E_STORY_FAILED`);
+  }
+  return true;
 }

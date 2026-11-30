@@ -15,7 +15,7 @@ export default defineConfig({
   format: ["esm"],
   dts: true,
   clean: true,
-  target: "node20",
+  target: "node22",
   splitting: true,
   sourcemap: true,
   external: ["@playwright/test", "@storywright/storage-s3", "@storywright/notifier-github"],

@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: voidzero-dev/setup-vp@v1.21.1
         with:
           cache: true
@@ -24,3 +24,21 @@ jobs:
       - run: vp fmt --check
       - run: vp run build
       - run: vp test
+
+  e2e:
+    name: E2E (Storybook example)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: examples/storybook
+    steps:
+      - uses: actions/checkout@v7
+      - uses: voidzero-dev/setup-vp@v1.21.1
+        with:
+          cache: true
+      - run: vp install --frozen-lockfile --ignore-scripts
+      - run: vp run build
+        working-directory: .
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/e2e.mjs

@@ -30,13 +30,14 @@ Storywright は Storybook のストーリーを自動で撮影し、ベースラ
 - `npx @storywright/cli test` ですぐ開始
 - `git diff` ベースの差分実行 (`--diff-only`)
 - マルチブラウザ実行（Chromium / Firefox / WebKit）
+- Play 関数の完了を待って撮影し、失敗したストーリーはエラーとして報告
 - HTML レポート生成（`summary.json` + `index.html`）
 - ベースライン保存先を Local / S3 で切替可能
 - CI 向けのシャード実行とレポートマージ対応
 
 ## 動作要件
 
-- Node.js `>=20`
+- Node.js `>=22`
 - Storybook `>=8`（推奨）
 - Playwright `>=1.45`
 
@@ -148,6 +149,19 @@ export default defineConfig({
 
 フックは Playwright のワーカープロセス内で実行され、ワーカーが設定ファイルから読み込みます。そのため `storywright.config.{ts,js,mjs}` に定義してください。`createStorywright()` にプログラムから渡したフックは使えません。
 
+## Play 関数
+
+Storywright は、Storybook がストーリーの描画を終えるまで待ってから撮影します。[Play 関数](https://storybook.js.org/docs/writing-stories/play-function)の完了も含みます。そのため、スクリーンショットには Play 関数を実行し終えた状態が写ります。
+
+次の場合、ストーリーは **Error** として報告され、撮影されません。
+
+- Play 関数が例外を投げた（`expect` の失敗など）
+- Play 関数の実行中に未処理のエラーが発生した
+- ストーリーの描画に失敗した
+- ストーリーが Storybook のビルドに存在しない
+
+Storybook のエラー画面が撮影されたり、ベースラインとして保存されたりすることはありません。Play 関数は `timeout.test` の時間内に完了する必要があります。
+
 ## CLI
 
 ### `storywright test`
@@ -250,7 +264,7 @@ export default defineConfig({
 - `2`: 実行エラー（設定の誤り、Storybook のビルド失敗、ベースラインのストレージに到達できないなど、実行そのものが失敗）
 - `130`: 中断
 
-個別のストーリーの失敗（タイムアウト、描画エラー、フックの失敗）は、レポートで新規ストーリーや差分とは別に **Error** として表示されます。この場合の終了コードは `1` です。
+個別のストーリーの失敗（タイムアウト、描画エラー、Play 関数の失敗、フックの失敗）は、レポートで新規ストーリーや差分とは別に **Error** として表示されます。この場合の終了コードは `1` です。
 
 ## ベースラインストレージ
 

@@ -145,7 +145,7 @@ Minimum required permissions:
 ## CI Example (GitHub Actions + OIDC)
 
 ```yaml
-- uses: aws-actions/configure-aws-credentials@v4
+- uses: aws-actions/configure-aws-credentials@v6
   with:
     role-to-assume: arn:aws:iam::123456789012:role/storywright-ci
     aws-region: ap-northeast-1
