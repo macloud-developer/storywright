@@ -38,7 +38,7 @@ Storywright captures screenshots from Storybook stories, compares them with base
 
 - Node.js `>=20`
 - Storybook `>=8` (recommended)
-- Playwright `>=1.40`
+- Playwright `>=1.45`
 
 ## Quick Start
 
@@ -138,6 +138,15 @@ export default defineConfig({
   },
 });
 ```
+
+### Hooks
+
+- `beforeScreenshot(page, story)` runs after the story has stabilized, right before the screenshot.
+- `afterScreenshot(page, story)` runs after the screenshot, whether the comparison passed or failed.
+
+`page` is the Playwright `Page`, and `story` is `{ id, title, name }`. A hook that throws marks the story as an **Error** in the report.
+
+Hooks run inside Playwright worker processes, which load them from the config file. Define them in `storywright.config.{ts,js,mjs}`; hooks passed programmatically to `createStorywright()` cannot be used.
 
 ## CLI
 
@@ -239,9 +248,11 @@ export default defineConfig({
 ## Exit Codes
 
 - `0`: success (no diffs)
-- `1`: success with visual diffs
-- `2`: execution error
+- `1`: finished, but some stories need a review (visual diff, new story, or a story that could not be captured)
+- `2`: execution error (the run itself failed, e.g. invalid config, Storybook build failure, unreachable baseline storage)
 - `130`: interrupted
+
+A story that fails on its own (timeout, render error, failing hook) is shown as **Error** in the report, separately from new stories and diffs, and the run still exits with `1`.
 
 ## Baseline Storage
 

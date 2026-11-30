@@ -38,7 +38,7 @@ Storywright は Storybook のストーリーを自動で撮影し、ベースラ
 
 - Node.js `>=20`
 - Storybook `>=8`（推奨）
-- Playwright `>=1.40`
+- Playwright `>=1.45`
 
 ## クイックスタート
 
@@ -139,6 +139,15 @@ export default defineConfig({
 });
 ```
 
+### フック
+
+- `beforeScreenshot(page, story)`: ストーリーの描画が安定した後、スクリーンショットの直前に実行されます。
+- `afterScreenshot(page, story)`: スクリーンショットの後に実行されます。比較が成功しても失敗しても実行されます。
+
+`page` は Playwright の `Page`、`story` は `{ id, title, name }` です。フックが例外を投げると、そのストーリーはレポートで **Error** として表示されます。
+
+フックは Playwright のワーカープロセス内で実行され、ワーカーが設定ファイルから読み込みます。そのため `storywright.config.{ts,js,mjs}` に定義してください。`createStorywright()` にプログラムから渡したフックは使えません。
+
 ## CLI
 
 ### `storywright test`
@@ -237,9 +246,11 @@ export default defineConfig({
 ## 終了コード
 
 - `0`: 成功（差分なし）
-- `1`: 成功（差分あり）
-- `2`: 実行エラー
+- `1`: 完走したが確認が必要なストーリーあり（差分、新規ストーリー、撮影できなかったストーリー）
+- `2`: 実行エラー（設定の誤り、Storybook のビルド失敗、ベースラインのストレージに到達できないなど、実行そのものが失敗）
 - `130`: 中断
+
+個別のストーリーの失敗（タイムアウト、描画エラー、フックの失敗）は、レポートで新規ストーリーや差分とは別に **Error** として表示されます。この場合の終了コードは `1` です。
 
 ## ベースラインストレージ
 

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { ReportSummary } from '../lib/types.js';
-	import { checkCircle, xCircle, plusCircle } from '../lib/icons.js';
+	import { checkCircle, xCircle, plusCircle, exclamationTriangle } from '../lib/icons.js';
 
 	let { summary }: { summary: ReportSummary } = $props();
 
@@ -11,6 +11,7 @@
 
 	const newCount = $derived(summary.entries.filter((f) => f.type === 'new').length);
 	const diffCount = $derived(summary.entries.filter((f) => f.type === 'diff').length);
+	const errorCount = $derived(summary.entries.filter((f) => f.type === 'error').length);
 </script>
 
 <div class="dashboard">
@@ -34,6 +35,13 @@
 			<span class="stat-value">{newCount}</span>
 			<span class="stat-label">New</span>
 		</div>
+		{#if errorCount > 0}
+			<div class="stat stat-error">
+				<span class="stat-icon">{@html exclamationTriangle}</span>
+				<span class="stat-value">{errorCount}</span>
+				<span class="stat-label">Errors</span>
+			</div>
+		{/if}
 	</div>
 	<div class="meta">
 		<span class="duration">{durationStr}</span>
@@ -84,6 +92,9 @@
 	}
 	.stat-new {
 		color: var(--color-accent);
+	}
+	.stat-error {
+		color: var(--color-attention);
 	}
 	.stat-icon {
 		display: flex;

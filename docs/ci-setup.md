@@ -438,12 +438,12 @@ flowchart TB
 
 ## Exit Codes
 
-| Code  | Meaning                      | CI Interpretation    |
-| ----- | ---------------------------- | -------------------- |
-| `0`   | Success (no diffs)           | Pass                 |
-| `1`   | Success with visual diffs    | Fail (review report) |
-| `2`   | Execution/runtime error      | Fail (check logs)    |
-| `130` | Interrupted (SIGINT/SIGTERM) | Fail/canceled        |
+| Code  | Meaning                                             | CI Interpretation    |
+| ----- | --------------------------------------------------- | -------------------- |
+| `0`   | Success (no diffs)                                  | Pass                 |
+| `1`   | Stories need a review (diff, new, or capture error) | Fail (review report) |
+| `2`   | Execution/runtime error (the run itself failed)     | Fail (check logs)    |
+| `130` | Interrupted (SIGINT/SIGTERM)                        | Fail/canceled        |
 
 ## CI-oriented Config Example
 

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { TypeFilter } from '../lib/types.js';
-	import { checkCircle, xCircle, plusCircle, funnel } from '../lib/icons.js';
+	import { checkCircle, xCircle, plusCircle, exclamationTriangle, funnel } from '../lib/icons.js';
 
 	let {
 		browsers = [],
@@ -20,6 +20,7 @@
 		{ key: 'pass', label: 'Pass', icon: checkCircle, color: 'var(--color-success)' },
 		{ key: 'diff', label: 'Diff', icon: xCircle, color: 'var(--color-danger)' },
 		{ key: 'new', label: 'New', icon: plusCircle, color: 'var(--color-accent)' },
+		{ key: 'error', label: 'Error', icon: exclamationTriangle, color: 'var(--color-attention)' },
 	];
 
 	function toggleBrowser(b: string) {

@@ -4,14 +4,50 @@ export function generateTestFile(
   config: ScreenshotConfig,
   options: {
     targetStoriesPath: string;
+    /**
+     * Set when the config defines hooks: the directory of the storywright
+     * config file, which each Playwright worker loads to get the hook functions.
+     */
+    hooksConfigRoot?: string;
   },
 ): string {
   const disableAnimations = config.animations === "disabled";
+  const withHooks = options.hooksConfigRoot !== undefined;
+
+  const hooksImport = withHooks
+    ? "import { loadHooks } from '@storywright/cli/playwright/hooks';\n"
+    : "";
+  const hooksSetup = withHooks
+    ? `\t\t\tconst storyContext = { id: story.id, title: story.title, name: story.name };
+\t\t\tconst hooks = await loadHooks(${JSON.stringify(options.hooksConfigRoot)});
+
+`
+    : "";
+  const beforeHook = withHooks
+    ? `
+\t\t\tawait hooks.beforeScreenshot?.(page, storyContext);
+`
+    : "";
+  // On failure the hook still runs (it may clean up), but its own error must
+  // not replace the screenshot failure being reported.
+  const afterHookOnFailure = withHooks
+    ? `\t\t\t\ttry {
+\t\t\t\t\tawait hooks.afterScreenshot?.(page, storyContext);
+\t\t\t\t} catch (hookError) {
+\t\t\t\t\tconsole.warn('[storywright] afterScreenshot hook failed:', hookError);
+\t\t\t\t}
+`
+    : "";
+  const afterHook = withHooks
+    ? `
+\t\t\tawait hooks.afterScreenshot?.(page, storyContext);
+`
+    : "";
 
   return `import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { initPage, stabilizePage } from '@storywright/cli/playwright/stabilize';
-
+${hooksImport}
 const targetList = JSON.parse(
 \treadFileSync('${escapeBackslash(options.targetStoriesPath)}', 'utf-8'),
 );
@@ -31,14 +67,14 @@ test.describe.parallel('visual regression testing', () => {
 
 \tfor (const story of Object.values(targetList.entries)) {
 \t\ttest(\`\${story.title}: \${story.name}\`, async ({ page }, testInfo) => {
-\t\t\tawait initPage(page, stabilizeOptions);
+${hooksSetup}\t\t\tawait initPage(page, stabilizeOptions);
 
 \t\t\tawait page.goto(\`/iframe.html?id=\${story.id}\`, {
 \t\t\t\twaitUntil: 'domcontentloaded',
 \t\t\t});
 
 \t\t\tawait stabilizePage(page, stabilizeOptions);
-
+${beforeHook}
 \t\t\ttry {
 \t\t\t\tawait expect(page).toHaveScreenshot(
 \t\t\t\t\t[story.title, \`\${story.id}.png\`],
@@ -65,9 +101,9 @@ test.describe.parallel('visual regression testing', () => {
 \t\t\t\t\t\t// ignore — best effort
 \t\t\t\t\t}
 \t\t\t\t}
-\t\t\t\tthrow error;
+${afterHookOnFailure}\t\t\t\tthrow error;
 \t\t\t}
-\t\t});
+${afterHook}\t\t});
 \t}
 });
 `;

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import type {
   FullConfig,
   FullResult,
@@ -26,6 +27,7 @@ class StorywrightReporter implements Reporter {
       status: "passed" | "failed" | "skipped";
       duration: number;
       attachments: { name: string; path?: string; contentType: string }[];
+      errors: string[];
     }
   >();
   private startTime = 0;
@@ -55,6 +57,9 @@ class StorywrightReporter implements Reporter {
         path: a.path,
         contentType: a.contentType,
       })),
+      errors: result.errors
+        .map((e) => e.message ?? e.value ?? "")
+        .filter((message) => message !== ""),
     });
   }
 
@@ -122,6 +127,37 @@ export interface RawTestResult {
   title: string;
   project: string;
   attachments: { name: string; path?: string; contentType: string }[];
+  /** Error messages reported by Playwright for the final attempt. */
+  errors?: string[];
+}
+
+const MAX_ERROR_LENGTH = 4000;
+
+/**
+ * Classify a failed test.
+ *
+ * - An expected image means Playwright compared against a baseline: `diff`.
+ * - Playwright fails with "A snapshot doesn't exist at ..." when the baseline
+ *   is missing: `new`. A failure without any error message is treated the same
+ *   way, which keeps results from callers that do not pass `errors` unchanged.
+ * - Anything else (timeout, navigation or render error, failing hook) never
+ *   reached a comparison: `error`.
+ */
+export function classifyFailure(result: RawTestResult): "diff" | "new" | "error" {
+  const hasExpected = result.attachments.some(
+    (a) => a.path && a.contentType.startsWith("image/") && a.name.includes("expected"),
+  );
+  if (hasExpected) return "diff";
+
+  const errors = result.errors ?? [];
+  if (errors.length === 0) return "new";
+  if (errors.some((message) => /snapshot doesn't exist/i.test(message))) return "new";
+  return "error";
+}
+
+function formatErrors(errors: string[]): string {
+  const text = stripVTControlCharacters(errors.join("\n\n")).trim();
+  return text.length > MAX_ERROR_LENGTH ? `${text.slice(0, MAX_ERROR_LENGTH)}\n…` : text;
 }
 
 export function buildEntry(
@@ -134,13 +170,10 @@ export function buildEntry(
   const variant = titleParts.slice(1).join(": ") || "default";
   const assetName = assetBaseName(result.title);
 
-  const imageAttachments = result.attachments.filter(
-    (a) => a.path && a.contentType.startsWith("image/"),
-  );
-  const hasExpected = imageAttachments.some((a) => a.name.includes("expected"));
+  const type = classifyFailure(result);
 
   const entry: TestEntry = {
-    type: hasExpected ? "diff" : "new",
+    type,
     story: storyTitle,
     variant,
     browser: result.project,
@@ -149,6 +182,9 @@ export function buildEntry(
     actual: "",
     diff: "",
   };
+  if (type === "error") {
+    entry.error = formatErrors(result.errors ?? []);
+  }
 
   for (const attachment of result.attachments) {
     if (!attachment.path) continue;

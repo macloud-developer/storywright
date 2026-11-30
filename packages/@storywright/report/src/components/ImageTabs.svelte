@@ -12,7 +12,9 @@
 		onTabChange?: (tab: ImageTab) => void;
 	} = $props();
 
-	const defaultTab: ImageTab = $derived(entry.type === 'new' ? 'actual' : 'diff');
+	const defaultTab: ImageTab = $derived(
+		entry.type === 'new' || entry.type === 'error' ? 'actual' : 'diff',
+	);
 	const currentTab: ImageTab = $derived(externalTab ?? defaultTab);
 
 	const imageTabs: { key: ImageTab; label: string }[] = [
@@ -25,7 +27,7 @@
 	let sliderValue = $state(50);
 
 	function isDisabled(tab: ImageTab): boolean {
-		if (entry.type === 'new') {
+		if (entry.type === 'new' || entry.type === 'error') {
 			return tab !== 'actual';
 		}
 		if (tab === 'slide') {

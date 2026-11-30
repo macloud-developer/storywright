@@ -259,6 +259,70 @@ describe("buildCommentMarkdown", () => {
   });
 });
 
+describe("buildCommentMarkdown — stories that could not be captured", () => {
+  const errorEntry = (story: string): TestSummary["entries"][number] => ({
+    type: "error",
+    story,
+    variant: "Default",
+    browser: "chromium",
+    diffRatio: 0,
+    expected: "",
+    actual: "",
+    diff: "",
+    error: "Test timeout of 30000ms exceeded.",
+  });
+  const diffEntry: TestSummary["entries"][number] = {
+    type: "diff",
+    story: "Button",
+    variant: "Primary",
+    browser: "chromium",
+    diffRatio: 0.1,
+    expected: "e.png",
+    actual: "a.png",
+    diff: "d.png",
+  };
+
+  it("reports errors on their own, not as visual diffs", () => {
+    const md = buildCommentMarkdown(
+      { ...baseSummary, passed: 9, failed: 1, entries: [errorEntry("Chart")] },
+      defaultOptions,
+    );
+    expect(md).toContain("🔴 **Status:** 1 story failed to capture");
+    expect(md).not.toContain("visual diff");
+    expect(md).toContain("| 💥 Errors | 1 |");
+    expect(md).toContain("### 💥 Errors");
+    expect(md).toContain("| Chart: Default | chromium |");
+    expect(md).not.toContain("Differences");
+    // Not collapsed like an all-passed run
+    expect(md).not.toContain("<summary>Details</summary>");
+  });
+
+  it("shows diffs and errors together", () => {
+    const md = buildCommentMarkdown(
+      {
+        ...baseSummary,
+        passed: 7,
+        failed: 3,
+        entries: [diffEntry, errorEntry("Chart"), errorEntry("Table")],
+      },
+      defaultOptions,
+    );
+    expect(md).toContain("🔴 **Status:** 1 visual diff detected, 2 stories failed to capture");
+    expect(md).toContain("| ❌ Failed | 1 |");
+    expect(md).toContain("| 💥 Errors | 2 |");
+    expect(md.indexOf("### 🔍 Differences")).toBeLessThan(md.indexOf("### 💥 Errors"));
+  });
+
+  it("omits the error list when entries are disabled", () => {
+    const md = buildCommentMarkdown(
+      { ...baseSummary, passed: 9, failed: 1, entries: [errorEntry("Chart")] },
+      { ...defaultOptions, maxEntries: 0 },
+    );
+    expect(md).toContain("> 1 errors omitted for brevity. See the report for details.");
+    expect(md).not.toContain("### 💥 Errors");
+  });
+});
+
 describe("buildErrorMarkdown", () => {
   it("should show execution error with exit code", () => {
     const md = buildErrorMarkdown(2);

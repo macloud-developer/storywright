@@ -79,6 +79,17 @@ export interface S3StorageConfig {
   prefix: string;
   region: string;
   compression: "zstd" | "gzip" | "none";
+  /** Custom endpoint for S3-compatible storage (MinIO, Cloudflare R2, ...). */
+  endpoint?: string;
+  /** Use path-style URLs (`endpoint/bucket/key`). Required by MinIO. */
+  forcePathStyle?: boolean;
+  /**
+   * Server-side encryption applied to uploads. `false` sends no encryption
+   * header, for S3-compatible storage that rejects it. Default: `"AES256"`.
+   */
+  serverSideEncryption?: "AES256" | "aws:kms" | false;
+  /** KMS key ID or ARN, used with `serverSideEncryption: "aws:kms"`. */
+  kmsKeyId?: string;
 }
 
 export interface ReportConfig {
@@ -99,8 +110,15 @@ export interface StoryContext {
   name: string;
 }
 
+/**
+ * Hooks run inside Playwright worker processes, which load them from the
+ * config file. They must therefore be defined in `storywright.config.{ts,js,mjs}`;
+ * hooks passed programmatically (e.g. to `createStorywright()`) cannot be used.
+ */
 export interface HooksConfig {
+  /** Runs after the story has stabilized, right before the screenshot. */
   beforeScreenshot?: (page: Page, story: StoryContext) => Promise<void>;
+  /** Runs after the screenshot, whether the comparison passed or failed. */
   afterScreenshot?: (page: Page, story: StoryContext) => Promise<void>;
 }
 

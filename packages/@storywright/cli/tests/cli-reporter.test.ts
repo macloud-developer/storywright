@@ -82,4 +82,48 @@ describe("formatSummary", () => {
     const output = formatSummary(summary);
     expect(output).toContain(".storywright/report/index.html");
   });
+
+  it("should list stories that could not be captured separately from diffs", () => {
+    const summary: TestSummary = {
+      total: 2,
+      passed: 0,
+      failed: 2,
+      skipped: 0,
+      duration: 1000,
+      timestamp: "2024-01-01T00:00:00Z",
+      browsers: ["chromium"],
+      entries: [
+        {
+          type: "error",
+          story: "Components/Chart",
+          variant: "Loading",
+          browser: "chromium",
+          diffRatio: 0,
+          expected: "",
+          actual: "",
+          diff: "",
+          error: "\nTest timeout of 30000ms exceeded.\n    at somewhere",
+        },
+        {
+          type: "new",
+          story: "Components/Card",
+          variant: "Default",
+          browser: "chromium",
+          diffRatio: 0,
+          expected: "",
+          actual: "",
+          diff: "",
+        },
+      ],
+    };
+    const output = formatSummary(summary);
+    expect(output).toContain("Errors (could not capture):");
+    expect(output).toContain("! Components/Chart: Loading (chromium)");
+    expect(output).toContain("Test timeout of 30000ms exceeded.");
+    expect(output).not.toContain("at somewhere");
+    // The errored story is not listed as new
+    const newSection = output.slice(output.indexOf("New (no baseline):"), output.indexOf("Errors"));
+    expect(newSection).toContain("Components/Card");
+    expect(newSection).not.toContain("Components/Chart");
+  });
 });

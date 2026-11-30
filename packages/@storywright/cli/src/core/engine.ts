@@ -153,6 +153,13 @@ export async function runTests(
   }
 
   // 5. Generate split test files for better worker distribution
+  // Hook functions cannot be serialized into the generated tests, so the tests
+  // load them from the config file in `cwd`. Only done when hooks are set.
+  const hasHooks =
+    typeof config.hooks.beforeScreenshot === "function" ||
+    typeof config.hooks.afterScreenshot === "function";
+  const hooksConfigRoot = hasHooks ? cwd : undefined;
+
   let testFilePattern: string;
   let testMatchByBrowser: Record<string, string> | undefined;
 
@@ -191,6 +198,7 @@ export async function runTests(
 
         const testContent = generateTestFile(config.screenshot, {
           targetStoriesPath: chunkPath.replace(/\\/g, "/"),
+          hooksConfigRoot,
         });
         await fs.writeFile(path.join(tmpDir, `storywright-${browser}-${i}.spec.ts`), testContent);
       }
@@ -215,6 +223,7 @@ export async function runTests(
 
       const testContent = generateTestFile(config.screenshot, {
         targetStoriesPath: chunkPath.replace(/\\/g, "/"),
+        hooksConfigRoot,
       });
       await fs.writeFile(path.join(tmpDir, `storywright-${i}.spec.ts`), testContent);
     }
@@ -356,15 +365,17 @@ function applyFilter(storyIndex: StoryIndex, filter: string): StoryIndex {
   return { ...storyIndex, entries };
 }
 
-function mapExitCode(playwrightCode: number, summary?: TestSummary): number {
+export function mapExitCode(playwrightCode: number, summary?: TestSummary): number {
   // SPEC §14.2: 0 = success (no diff), 1 = success (diff found), 2 = execution error, 130 = SIGINT
   if (playwrightCode === 130 || playwrightCode === 143) {
     return 130; // SIGINT / SIGTERM
   }
   if (summary) {
+    // Stories that need a review: diff, new and per-story errors
     if (summary.failed > 0) return 1;
-    if (summary.total === 0 && playwrightCode !== 0) return 2;
-    return 0;
+    // Playwright failed although no story did (e.g. a worker crashed or the
+    // run was aborted before every result was reported): not a clean pass.
+    return playwrightCode === 0 ? 0 : 2;
   }
   // No summary = likely execution error
   return playwrightCode === 0 ? 0 : 2;

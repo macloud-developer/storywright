@@ -10,6 +10,7 @@ export default defineConfig({
     cli: "src/cli/index.ts",
     "playwright/reporter": "src/playwright/reporter.ts",
     "playwright/stabilize": "src/playwright/stabilize.ts",
+    "playwright/hooks": "src/playwright/hooks.ts",
   },
   format: ["esm"],
   dts: true,

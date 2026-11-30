@@ -17,6 +17,7 @@ export function formatSummary(summary: TestSummary, options?: { reportPath?: str
 
   const newFailures = summary.entries.filter((f) => f.type === "new");
   const diffFailures = summary.entries.filter((f) => f.type === "diff");
+  const errorFailures = summary.entries.filter((f) => f.type === "error");
 
   if (newFailures.length > 0) {
     lines.push("");
@@ -31,6 +32,18 @@ export function formatSummary(summary: TestSummary, options?: { reportPath?: str
     lines.push("  Failed:");
     for (const failure of diffFailures) {
       lines.push(`  \u2717 ${failure.story}: ${failure.variant} (${failure.browser})`);
+    }
+  }
+
+  if (errorFailures.length > 0) {
+    lines.push("");
+    lines.push("  Errors (could not capture):");
+    for (const failure of errorFailures) {
+      lines.push(`  ! ${failure.story}: ${failure.variant} (${failure.browser})`);
+      const firstLine = failure.error?.split("\n").find((line) => line.trim() !== "");
+      if (firstLine) {
+        lines.push(`      ${firstLine.trim()}`);
+      }
     }
   }
 

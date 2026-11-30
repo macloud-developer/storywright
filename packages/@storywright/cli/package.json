@@ -36,6 +36,10 @@
     "./playwright/stabilize": {
       "import": "./dist/playwright/stabilize.js",
       "types": "./dist/playwright/stabilize.d.ts"
+    },
+    "./playwright/hooks": {
+      "import": "./dist/playwright/hooks.js",
+      "types": "./dist/playwright/hooks.d.ts"
     }
   },
   "publishConfig": {
@@ -64,7 +68,7 @@
     "typescript": "^6.0.3"
   },
   "peerDependencies": {
-    "@playwright/test": ">=1.40.0"
+    "@playwright/test": ">=1.45.0"
   },
   "engines": {
     "node": ">=20.0.0"

@@ -30,11 +30,14 @@ function deepMerge(
   return result;
 }
 
-export async function loadConfig(
+/**
+ * Load `storywright.config.{ts,js,mjs}` as written, without defaults.
+ * Returns `undefined` when there is no config file.
+ */
+export async function loadUserConfig(
   cwd: string = process.cwd(),
-  overrides?: DeepPartial<StorywrightConfig>,
-): Promise<StorywrightConfig> {
-  const { config: userConfig } = await unconfigLoad<DeepPartial<StorywrightConfig>>({
+): Promise<DeepPartial<StorywrightConfig> | undefined> {
+  const { config } = await unconfigLoad<DeepPartial<StorywrightConfig>>({
     sources: [
       {
         files: "storywright.config",
@@ -43,6 +46,14 @@ export async function loadConfig(
     ],
     cwd,
   });
+  return config ?? undefined;
+}
+
+export async function loadConfig(
+  cwd: string = process.cwd(),
+  overrides?: DeepPartial<StorywrightConfig>,
+): Promise<StorywrightConfig> {
+  const userConfig = await loadUserConfig(cwd);
 
   let merged = DEFAULT_CONFIG as unknown as Record<string, unknown>;
   if (userConfig) {

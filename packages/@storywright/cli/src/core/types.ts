@@ -46,7 +46,14 @@ export interface TestSummary {
 }
 
 export interface TestEntry {
-  type: "diff" | "new" | "pass";
+  /**
+   * - `pass`: matches the baseline
+   * - `diff`: differs from the baseline
+   * - `new`: no baseline exists yet
+   * - `error`: the story could not be captured or compared (timeout, render
+   *   error, failing hook, ...)
+   */
+  type: "diff" | "new" | "pass" | "error";
   story: string;
   variant: string;
   browser: string;
@@ -54,4 +61,6 @@ export interface TestEntry {
   expected: string;
   actual: string;
   diff: string;
+  /** Failure message. Only set when `type` is `error`. */
+  error?: string;
 }

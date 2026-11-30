@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { TestEntry, TypeFilter } from '../lib/types.js';
 	import { entryKey } from '../lib/types.js';
-	import { magnifyingGlass, checkCircle, xCircle, plusCircle } from '../lib/icons.js';
+	import { magnifyingGlass, checkCircle, xCircle, plusCircle, exclamationTriangle } from '../lib/icons.js';
 	import { createVirtualScroll } from '../lib/virtual-scroll.svelte.js';
 	import FilterDropdown from './FilterDropdown.svelte';
 
@@ -79,11 +79,13 @@
 						title="{entry.story}: {entry.variant} ({entry.browser})"
 						style="height:{virtualItem.size}px;transform:translateY({virtualItem.start}px)"
 					>
-						<span class="item-icon" class:icon-pass={entry.type === 'pass'} class:icon-diff={entry.type === 'diff'} class:icon-new={entry.type === 'new'}>
+						<span class="item-icon" class:icon-pass={entry.type === 'pass'} class:icon-diff={entry.type === 'diff'} class:icon-new={entry.type === 'new'} class:icon-error={entry.type === 'error'}>
 							{#if entry.type === 'pass'}
 								{@html checkCircle}
 							{:else if entry.type === 'new'}
 								{@html plusCircle}
+							{:else if entry.type === 'error'}
+								{@html exclamationTriangle}
 							{:else}
 								{@html xCircle}
 							{/if}
@@ -192,6 +194,9 @@
 	}
 	.icon-new {
 		color: var(--color-accent);
+	}
+	.icon-error {
+		color: var(--color-attention);
 	}
 	.item-info {
 		display: flex;
