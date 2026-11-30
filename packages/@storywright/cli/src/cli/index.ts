@@ -6,6 +6,7 @@ import { reportCommand } from "./commands/report.js";
 import { testCommand } from "./commands/test.js";
 import { updateCommand } from "./commands/update.js";
 import { uploadCommand } from "./commands/upload.js";
+import { exitOnExecutionError } from "./exit-codes.js";
 
 const main = defineCommand({
   meta: {
@@ -24,4 +25,4 @@ const main = defineCommand({
   },
 });
 
-void runMain(main);
+void runMain(exitOnExecutionError(main));

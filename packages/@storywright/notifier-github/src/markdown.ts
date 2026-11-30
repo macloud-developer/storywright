@@ -30,12 +30,20 @@ function buildFull(summary: TestSummary, options: CommentOptions, maxEntries: nu
   const { total, passed, failed, skipped, duration, browsers, entries } = summary;
   const diffEntries = entries.filter((e) => e.type === "diff");
   const newEntries = entries.filter((e) => e.type === "new");
-  const hasDiff = diffEntries.length > 0 || newEntries.length > 0;
+  const errorEntries = entries.filter((e) => e.type === "error");
+  const hasDiff = diffEntries.length > 0 || newEntries.length > 0 || errorEntries.length > 0;
 
   const diffAndNew = diffEntries.length + newEntries.length;
-  const status = hasDiff
-    ? `🔴 **Status:** ${diffAndNew} visual ${diffAndNew === 1 ? "diff" : "diffs"} detected`
-    : "✅ **Status:** All passed";
+  const statusParts: string[] = [];
+  if (diffAndNew > 0) {
+    statusParts.push(`${diffAndNew} visual ${diffAndNew === 1 ? "diff" : "diffs"} detected`);
+  }
+  if (errorEntries.length > 0) {
+    statusParts.push(
+      `${errorEntries.length} ${errorEntries.length === 1 ? "story" : "stories"} failed to capture`,
+    );
+  }
+  const status = hasDiff ? `🔴 **Status:** ${statusParts.join(", ")}` : "✅ **Status:** All passed";
 
   const collapse = options.collapseOnPass && !hasDiff;
 
@@ -51,34 +59,15 @@ function buildFull(summary: TestSummary, options: CommentOptions, maxEntries: nu
   md += `| ✅ Passed | ${passed} |\n`;
   if (newEntries.length > 0) md += `| ✨ New | ${newEntries.length} |\n`;
   if (diffEntries.length > 0) md += `| ❌ Failed | ${diffEntries.length} |\n`;
+  if (errorEntries.length > 0) md += `| 💥 Errors | ${errorEntries.length} |\n`;
   if (skipped > 0) md += `| ⏭️ Skipped | ${skipped} |\n`;
   md += "\n";
 
   md += `🌐 **Browsers:** ${browsers.join(", ")}`;
   md += ` | ⏱️ **Duration:** ${formatDuration(duration)}\n\n`;
 
-  if (diffEntries.length > 0 && maxEntries > 0) {
-    const visible = diffEntries.slice(0, maxEntries);
-    const rest = diffEntries.slice(maxEntries);
-
-    md += "### 🔍 Differences\n\n";
-    md += "| Story | Browser |\n|-------|---------|\n";
-    for (const e of visible) {
-      md += `| ${e.story}: ${e.variant} | ${e.browser} |\n`;
-    }
-
-    if (rest.length > 0) {
-      md += `\n<details>\n<summary>${rest.length} more</summary>\n\n`;
-      md += "| Story | Browser |\n|-------|---------|\n";
-      for (const e of rest) {
-        md += `| ${e.story}: ${e.variant} | ${e.browser} |\n`;
-      }
-      md += "\n</details>\n";
-    }
-    md += "\n";
-  } else if (diffEntries.length > 0 && maxEntries === 0) {
-    md += `> ${diffEntries.length} diffs omitted for brevity. See the report for details.\n\n`;
-  }
+  md += buildEntrySection("### 🔍 Differences", "diffs", diffEntries, maxEntries);
+  md += buildEntrySection("### 💥 Errors", "errors", errorEntries, maxEntries);
 
   if (options.reportUrl) {
     md += `🔗 [Open report](${options.reportUrl})\n\n`;
@@ -89,6 +78,38 @@ function buildFull(summary: TestSummary, options: CommentOptions, maxEntries: nu
   }
 
   md += `${MARKER}\n`;
+  return md;
+}
+
+function buildEntrySection(
+  heading: string,
+  noun: string,
+  sectionEntries: TestSummary["entries"],
+  maxEntries: number,
+): string {
+  if (sectionEntries.length === 0) return "";
+  if (maxEntries === 0) {
+    return `> ${sectionEntries.length} ${noun} omitted for brevity. See the report for details.\n\n`;
+  }
+
+  const visible = sectionEntries.slice(0, maxEntries);
+  const rest = sectionEntries.slice(maxEntries);
+
+  let md = `${heading}\n\n`;
+  md += "| Story | Browser |\n|-------|---------|\n";
+  for (const e of visible) {
+    md += `| ${e.story}: ${e.variant} | ${e.browser} |\n`;
+  }
+
+  if (rest.length > 0) {
+    md += `\n<details>\n<summary>${rest.length} more</summary>\n\n`;
+    md += "| Story | Browser |\n|-------|---------|\n";
+    for (const e of rest) {
+      md += `| ${e.story}: ${e.variant} | ${e.browser} |\n`;
+    }
+    md += "\n</details>\n";
+  }
+  md += "\n";
   return md;
 }
 

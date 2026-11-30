@@ -10,7 +10,7 @@ export interface ReportSummary {
 }
 
 export interface TestEntry {
-  type: "diff" | "new" | "pass";
+  type: "diff" | "new" | "pass" | "error";
   story: string;
   variant: string;
   browser: string;
@@ -18,9 +18,11 @@ export interface TestEntry {
   expected: string;
   actual: string;
   diff: string;
+  /** Failure message. Only set when `type` is `error`. */
+  error?: string;
 }
 
-export type TypeFilter = "all" | "diff" | "new" | "pass";
+export type TypeFilter = "all" | "diff" | "new" | "pass" | "error";
 
 export type ImageTab = "expected" | "actual" | "diff" | "slide";
 

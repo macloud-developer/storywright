@@ -133,6 +133,8 @@
 		--color-success-subtle: #dafbe1;
 		--color-danger: #cf222e;
 		--color-danger-subtle: #ffebe9;
+		--color-attention: #9a6700;
+		--color-attention-subtle: #fff8c5;
 	}
 	:global([data-theme='dark']) {
 		--color-bg-primary: #0d1117;
@@ -147,6 +149,8 @@
 		--color-success-subtle: #0d2b1a;
 		--color-danger: #f85149;
 		--color-danger-subtle: #3b1219;
+		--color-attention: #d29922;
+		--color-attention-subtle: #2e2412;
 	}
 	:global(body) {
 		margin: 0;

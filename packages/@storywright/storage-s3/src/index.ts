@@ -26,13 +26,33 @@ export interface S3StorageAdapterConfig {
   prefix: string;
   region: string;
   compression?: "zstd" | "gzip" | "none";
+  /** Custom endpoint for S3-compatible storage (MinIO, Cloudflare R2, ...). */
+  endpoint?: string;
+  /** Use path-style URLs (`endpoint/bucket/key`). Required by MinIO. */
+  forcePathStyle?: boolean;
+  /**
+   * Server-side encryption applied to uploads. `false` sends no encryption
+   * header, for S3-compatible storage that rejects it. Default: `"AES256"`.
+   */
+  serverSideEncryption?: "AES256" | "aws:kms" | false;
+  /** KMS key ID or ARN, used with `serverSideEncryption: "aws:kms"`. */
+  kmsKeyId?: string;
+}
+
+interface EncryptionParams {
+  ServerSideEncryption?: "AES256" | "aws:kms";
+  SSEKMSKeyId?: string;
 }
 
 export class S3StorageAdapter implements StorageAdapter {
   private client: S3Client;
 
   constructor(private config: S3StorageAdapterConfig) {
-    this.client = new S3Client({ region: config.region });
+    this.client = new S3Client({
+      region: config.region,
+      ...(config.endpoint ? { endpoint: config.endpoint } : {}),
+      ...(config.forcePathStyle === undefined ? {} : { forcePathStyle: config.forcePathStyle }),
+    });
   }
 
   async download(options: DownloadOptions): Promise<void> {
@@ -129,7 +149,7 @@ export class S3StorageAdapter implements StorageAdapter {
         Key: key,
         Body: compressed,
         ContentType: "application/octet-stream",
-        ServerSideEncryption: "AES256",
+        ...this.getEncryptionParams(),
       },
     });
     await upload.done();
@@ -245,7 +265,7 @@ export class S3StorageAdapter implements StorageAdapter {
           Key: key,
           Body: content,
           ContentType: this.getContentType(file),
-          ServerSideEncryption: "AES256",
+          ...this.getEncryptionParams(),
         }),
       );
     }
@@ -335,6 +355,15 @@ export class S3StorageAdapter implements StorageAdapter {
 
   private getPrefix(branch: string): string {
     return `${this.config.prefix}/${branch}/`;
+  }
+
+  private getEncryptionParams(): EncryptionParams {
+    const encryption = this.config.serverSideEncryption ?? "AES256";
+    if (encryption === false) return {};
+    if (encryption === "aws:kms" && this.config.kmsKeyId) {
+      return { ServerSideEncryption: encryption, SSEKMSKeyId: this.config.kmsKeyId };
+    }
+    return { ServerSideEncryption: encryption };
   }
 
   private getContentType(filePath: string): string {

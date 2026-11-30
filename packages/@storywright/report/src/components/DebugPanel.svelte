@@ -10,6 +10,7 @@
 		pass: 'var(--color-success)',
 		diff: 'var(--color-danger)',
 		new: 'var(--color-accent)',
+		error: 'var(--color-attention)',
 	};
 
 	const rawJson = $derived(JSON.stringify(summary, null, 2));

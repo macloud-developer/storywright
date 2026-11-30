@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { TestEntry, ImageTab } from '../lib/types.js';
-	import { checkCircle, xCircle, plusCircle, eye, chevronDown, chevronUp } from '../lib/icons.js';
+	import { checkCircle, xCircle, plusCircle, exclamationTriangle, eye, chevronDown, chevronUp } from '../lib/icons.js';
 	import ImageTabs from './ImageTabs.svelte';
 
 	let {
@@ -42,7 +42,7 @@
 
 </script>
 
-<div class="diff-card" class:collapsed class:is-new={entry.type === 'new'} class:is-pass={entry.type === 'pass'}>
+<div class="diff-card" class:collapsed class:is-new={entry.type === 'new'} class:is-pass={entry.type === 'pass'} class:is-error={entry.type === 'error'}>
 	<div class="card-header" role="button" tabindex="0" onclick={collapsed ? handleCollapseToggle : undefined} onkeydown={handleHeaderKeydown}>
 		<div class="header-left">
 			<span class="type-icon">
@@ -50,6 +50,8 @@
 					{@html checkCircle}
 				{:else if entry.type === 'new'}
 					{@html plusCircle}
+				{:else if entry.type === 'error'}
+					{@html exclamationTriangle}
 				{:else}
 					{@html xCircle}
 				{/if}
@@ -61,6 +63,9 @@
 			{/if}
 			{#if entry.type === 'pass'}
 				<span class="pass-badge">PASS</span>
+			{/if}
+			{#if entry.type === 'error'}
+				<span class="error-badge">ERROR</span>
 			{/if}
 		</div>
 		<div class="header-right">
@@ -88,7 +93,17 @@
 	</div>
 	{#if !collapsed && entry.type !== 'pass'}
 		<div class="card-body">
-			<ImageTabs {entry} {activeTab} {onTabChange} />
+			{#if entry.type === 'error'}
+				<div class="error-panel">
+					<p class="error-title">This story could not be captured, so it was not compared.</p>
+					{#if entry.error}
+						<pre class="error-message">{entry.error}</pre>
+					{/if}
+				</div>
+			{/if}
+			{#if entry.type !== 'error' || entry.actual}
+				<ImageTabs {entry} {activeTab} {onTabChange} />
+			{/if}
 		</div>
 	{/if}
 </div>
@@ -140,8 +155,11 @@
 		align-items: center;
 		flex-shrink: 0;
 	}
-	.diff-card:not(.is-new):not(.is-pass) .type-icon {
+	.diff-card:not(.is-new):not(.is-pass):not(.is-error) .type-icon {
 		color: var(--color-danger);
+	}
+	.is-error .type-icon {
+		color: var(--color-attention);
 	}
 	.is-new .type-icon {
 		color: var(--color-accent);
@@ -174,6 +192,40 @@
 		border-radius: 12px;
 		font-size: 0.7rem;
 		font-weight: 600;
+	}
+	.error-badge {
+		flex-shrink: 0;
+		padding: 1px 8px;
+		background: var(--color-attention-subtle);
+		color: var(--color-attention);
+		border-radius: 12px;
+		font-size: 0.7rem;
+		font-weight: 600;
+	}
+	.error-panel {
+		padding: 12px 16px;
+		background: var(--color-attention-subtle);
+		border-bottom: 1px solid var(--color-border-default);
+	}
+	.error-title {
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--color-attention);
+	}
+	.error-message {
+		margin-top: 8px;
+		padding: 8px 12px;
+		max-height: 240px;
+		overflow: auto;
+		background: var(--color-bg-primary);
+		border: 1px solid var(--color-border-default);
+		border-radius: 6px;
+		font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+		font-size: 0.75rem;
+		line-height: 1.5;
+		color: var(--color-fg-default);
+		white-space: pre-wrap;
+		word-break: break-word;
 	}
 	.pass-badge {
 		flex-shrink: 0;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { assetBaseName, buildEntry } from "../src/playwright/reporter.js";
+import { assetBaseName, buildEntry, classifyFailure } from "../src/playwright/reporter.js";
 
 const noop = () => {};
 const assetsDir = "/tmp/assets";
@@ -221,5 +221,130 @@ describe("buildEntry — asset file names", () => {
     expect(actualFor("Components/Button: Primary Large")).toMatch(
       /^assets\/actual\/components-button--primary-large-[0-9a-f]{8}-chromium\.png$/,
     );
+  });
+});
+
+describe("buildEntry — failures that never reached a comparison", () => {
+  const missingBaseline =
+    "Error: A snapshot doesn't exist at /repo/.storywright/tmp/snapshots/Button/button--primary-chromium.png.";
+
+  it("type=new when Playwright reports a missing baseline", () => {
+    const entry = buildEntry(
+      {
+        title: "Button: Primary",
+        project: "chromium",
+        attachments: [
+          { name: "button--primary-actual", path: "/tmp/actual.png", contentType: "image/png" },
+        ],
+        errors: [missingBaseline],
+      },
+      assetsDir,
+      noop,
+    );
+    expect(entry.type).toBe("new");
+    expect(entry.error).toBeUndefined();
+  });
+
+  it("type=error for a timeout, which used to be reported as a new story", () => {
+    const entry = buildEntry(
+      {
+        title: "Button: Primary",
+        project: "chromium",
+        attachments: [],
+        errors: ["Test timeout of 30000ms exceeded."],
+      },
+      assetsDir,
+      noop,
+    );
+    expect(entry.type).toBe("error");
+    expect(entry.error).toBe("Test timeout of 30000ms exceeded.");
+  });
+
+  it("type=error keeps the fallback actual image when one was captured", () => {
+    const entry = buildEntry(
+      {
+        title: "Button: Primary",
+        project: "chromium",
+        attachments: [
+          { name: "button--primary-actual", path: "/tmp/actual.png", contentType: "image/png" },
+        ],
+        errors: [
+          "Error: expect(page).toHaveScreenshot(expected) failed\n\nTimeout 10000ms exceeded",
+        ],
+      },
+      assetsDir,
+      noop,
+    );
+    expect(entry.type).toBe("error");
+    expect(entry.actual).toMatch(/^assets\/actual\//);
+  });
+
+  it("type=diff wins when an expected image is attached, whatever the message", () => {
+    const entry = buildEntry(
+      {
+        title: "Button: Primary",
+        project: "chromium",
+        attachments: [
+          { name: "x-expected.png", path: "/tmp/expected.png", contentType: "image/png" },
+          { name: "x-actual.png", path: "/tmp/actual.png", contentType: "image/png" },
+        ],
+        errors: [
+          "Error: expect(page).toHaveScreenshot(expected) failed\n\n  120 pixels are different",
+        ],
+      },
+      assetsDir,
+      noop,
+    );
+    expect(entry.type).toBe("diff");
+    expect(entry.error).toBeUndefined();
+  });
+
+  it("strips terminal colors from the message and joins multiple errors", () => {
+    const entry = buildEntry(
+      {
+        title: "Button: Primary",
+        project: "chromium",
+        attachments: [],
+        errors: ["\u001b[31mpage.goto: net::ERR_CONNECTION_REFUSED\u001b[39m", "second error"],
+      },
+      assetsDir,
+      noop,
+    );
+    expect(entry.error).toBe("page.goto: net::ERR_CONNECTION_REFUSED\n\nsecond error");
+  });
+
+  it("truncates very long messages", () => {
+    const entry = buildEntry(
+      {
+        title: "Button: Primary",
+        project: "chromium",
+        attachments: [],
+        errors: ["x".repeat(10000)],
+      },
+      assetsDir,
+      noop,
+    );
+    expect(entry.error?.length).toBeLessThan(4100);
+    expect(entry.error?.endsWith("…")).toBe(true);
+  });
+});
+
+describe("classifyFailure", () => {
+  it("treats a failure without any error message as new (callers that pass no errors)", () => {
+    expect(classifyFailure({ title: "A: B", project: "chromium", attachments: [] })).toBe("new");
+  });
+
+  it("ignores non-image and path-less attachments named 'expected'", () => {
+    expect(
+      classifyFailure({
+        title: "A: B",
+        project: "chromium",
+        attachments: [
+          { name: "expected-trace", path: "/tmp/trace.zip", contentType: "application/zip" },
+          { name: "x-expected.png", contentType: "image/png" },
+        ],
+        errors: ["boom"],
+      }),
+    ).toBe("error");
   });
 });

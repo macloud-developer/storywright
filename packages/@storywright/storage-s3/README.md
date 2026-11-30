@@ -15,7 +15,8 @@ Store and retrieve visual regression baselines on Amazon S3. Supports compressed
 - **Shard support** — Parallel uploads from multiple CI runners
 - **Automatic cleanup** — Removes stale archives on format or shard count changes
 - **Backward compatible** — Falls back to individual file download for older baselines
-- **Server-side encryption** — AES-256 for all uploads
+- **Server-side encryption** — AES-256 by default, or KMS
+- **S3-compatible storage** — Custom endpoint for MinIO, Cloudflare R2, and others
 
 ## Installation
 
@@ -46,12 +47,37 @@ export default defineConfig({
 });
 ```
 
-| Option        | Default                   | Description                                    |
-| ------------- | ------------------------- | ---------------------------------------------- |
-| `bucket`      | —                         | S3 bucket name (required)                      |
-| `prefix`      | `"storywright/baselines"` | Key prefix within the bucket                   |
-| `region`      | `"ap-northeast-1"`        | AWS region                                     |
-| `compression` | `"zstd"`                  | Archive compression: `zstd`, `gzip`, or `none` |
+| Option                 | Default                   | Description                                                      |
+| ---------------------- | ------------------------- | ---------------------------------------------------------------- |
+| `bucket`               | —                         | S3 bucket name (required)                                        |
+| `prefix`               | `"storywright/baselines"` | Key prefix within the bucket                                     |
+| `region`               | `"ap-northeast-1"`        | AWS region                                                       |
+| `compression`          | `"zstd"`                  | Archive compression: `zstd`, `gzip`, or `none`                   |
+| `endpoint`             | AWS default               | Custom endpoint URL for S3-compatible storage                    |
+| `forcePathStyle`       | `false`                   | Use path-style URLs (`endpoint/bucket/key`)                      |
+| `serverSideEncryption` | `"AES256"`                | `"AES256"`, `"aws:kms"`, or `false` to send no encryption header |
+| `kmsKeyId`             | —                         | KMS key ID or ARN, used with `serverSideEncryption: "aws:kms"`   |
+
+### S3-compatible storage
+
+Set `endpoint` to use MinIO, Cloudflare R2, or another S3-compatible service. Some of them require path-style URLs or reject the server-side encryption header, so adjust `forcePathStyle` and `serverSideEncryption` to match the service.
+
+```ts
+export default defineConfig({
+  storage: {
+    provider: "s3",
+    s3: {
+      bucket: "vrt-baselines",
+      region: "us-east-1",
+      endpoint: "http://localhost:9000", // MinIO
+      forcePathStyle: true,
+      serverSideEncryption: false,
+    },
+  },
+});
+```
+
+Credentials are resolved by the AWS SDK as usual (for example `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`).
 
 ## Usage
 

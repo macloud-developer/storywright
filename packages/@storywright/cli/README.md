@@ -24,7 +24,7 @@ Storywright captures screenshots from Storybook stories, compares them with base
 
 - Node.js `>=20`
 - Storybook `>=8` (recommended)
-- Playwright `>=1.40`
+- Playwright `>=1.45`
 
 ## Quick Start
 
