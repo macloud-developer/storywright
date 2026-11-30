@@ -27,6 +27,8 @@ packages/
   @storywright/cli       # メインパッケージ (CLI + Programmatic API)
   @storywright/report    # HTML レポートビューア (Svelte)
   @storywright/storage-s3 # S3 ストレージアダプター
+examples/
+  storybook              # 実ブラウザで通しで動かすための Storybook プロジェクト (非公開)
 ```
 
 ## 開発ワークフロー
@@ -36,6 +38,20 @@ packages/
 ```bash
 vp run build          # 全パッケージをビルド
 ```
+
+### 実ブラウザでの動作確認
+
+`examples/storybook` で、ビルドした CLI を実際の Storybook とブラウザに対して実行できます。
+
+```bash
+vp run build                      # @storywright/cli をビルド
+cd examples/storybook
+npx playwright install chromium   # 初回のみ
+pnpm run vrt:update               # ベースライン作成
+pnpm run vrt:test                 # 比較
+```
+
+ストーリーの一覧と用途は [examples/storybook/README.md](./examples/storybook/README.md) を参照してください。CI では実行していません。
 
 ### Push 前の確認事項
 
