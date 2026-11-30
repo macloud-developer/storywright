@@ -93,9 +93,24 @@ export interface DiffResult {
   targetStories: StoryIndex;
 }
 
-interface DiffFileEntry {
-  file: string;
-  from?: string;
+/**
+ * Parse the NUL-separated output of `git diff --name-only -z`.
+ */
+export function parseChangedFiles(raw: string): string[] {
+  return raw.split("\0").filter(Boolean);
+}
+
+/**
+ * Convert a repository-root-relative path (as printed by git) into a path
+ * relative to the project directory. `prefix` is the output of
+ * `git rev-parse --show-prefix` (e.g. "packages/app/", or "" at the root).
+ * Files outside the project resolve to "../" paths, matching how the bundler
+ * names modules outside its root in preview-stats.json.
+ */
+export function toProjectRelativePath(file: string, prefix: string): string {
+  const base = prefix.replace(/\/+$/, "");
+  if (!base) return file;
+  return path.posix.relative(base, file);
 }
 
 export async function resolveAffectedStories(
@@ -106,8 +121,10 @@ export async function resolveAffectedStories(
 ): Promise<DiffResult> {
   const git = simpleGit({ baseDir: cwd });
 
-  // Get diff summary
-  let diffEntries: DiffFileEntry[];
+  // Changed files, relative to the repository root
+  let changedFiles: string[];
+  // Path of `cwd` inside the repository ("" when cwd is the repository root)
+  let projectPrefix: string;
   try {
     // Detect if HEAD is on the base branch (e.g. main)
     const currentBranch = (await git.raw(["rev-parse", "--abbrev-ref", "HEAD"])).trim();
@@ -124,38 +141,34 @@ export async function resolveAffectedStories(
       diffBase = mergeBase.trim();
     }
 
-    const diff = await git.diffSummary([diffBase, "HEAD"]);
-    diffEntries = diff.files.map((f) => ({
-      file: f.file,
-      // Handle renames: include both old and new paths
-      from: "from" in f ? (f as { from: string }).from : undefined,
-    }));
+    // --no-renames reports a rename as a delete + an add, so both the old and
+    // the new path are listed. -z avoids quoting of non-ASCII file names.
+    const rawDiff = await git.raw(["diff", "--name-only", "--no-renames", "-z", diffBase, "HEAD"]);
+    changedFiles = parseChangedFiles(rawDiff);
+    projectPrefix = (await git.raw(["rev-parse", "--show-prefix"])).trim();
   } catch {
     logger.warn("Failed to resolve git diff, running all stories");
     return { allStories: true, targetStories: storiesJson };
   }
 
-  if (diffEntries.length === 0) {
+  if (changedFiles.length === 0) {
     logger.info("No changed files detected");
     return { allStories: false, targetStories: { v: storiesJson.v, entries: {} } };
   }
 
-  // Collect all affected paths (including rename sources)
-  const allPaths: string[] = [];
-  for (const entry of diffEntries) {
-    allPaths.push(entry.file);
-    if (entry.from) {
-      allPaths.push(entry.from);
-    }
-  }
+  // git prints paths relative to the repository root, while Storybook's
+  // importPath / stats module names are relative to the project directory.
+  // They differ when the project lives in a subdirectory (monorepo).
+  const allPaths = changedFiles.map((file) => toProjectRelativePath(file, projectPrefix));
 
-  // Check watchFiles
-  for (const file of allPaths) {
-    for (const pattern of config.watchFiles) {
-      if (picomatch(pattern)(file)) {
-        logger.info(`Watch file changed: ${file}, running all stories`);
-        return { allStories: true, targetStories: storiesJson };
-      }
+  // Check watchFiles against both forms so that patterns written relative to
+  // the project (".storybook/**/*") and to the repository root both work.
+  const watchMatchers = config.watchFiles.map((pattern) => picomatch(pattern));
+  for (let i = 0; i < changedFiles.length; i++) {
+    const candidates = [changedFiles[i], allPaths[i]];
+    if (watchMatchers.some((matches) => candidates.some((file) => matches(file)))) {
+      logger.info(`Watch file changed: ${changedFiles[i]}, running all stories`);
+      return { allStories: true, targetStories: storiesJson };
     }
   }
 

@@ -1,8 +1,12 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import picomatch from "picomatch";
 import type { StorywrightConfig } from "../config/types.js";
-import { generatePlaywrightConfig } from "../playwright/config-generator.js";
+import {
+  generatePlaywrightConfig,
+  generateReporterWrapper,
+} from "../playwright/config-generator.js";
 import { generateTestFile } from "../playwright/test-generator.js";
 import { resolveAffectedStories } from "../resolver/index.js";
 import { createStorageAdapter } from "../storage/index.js";
@@ -36,9 +40,9 @@ export interface TestRunResult {
 const STORIES_PER_FILE = 50;
 
 function resolveReporterPath(): string {
-  // Resolve relative to this file's dist location
-  const thisDir = new URL(".", import.meta.url).pathname;
-  return path.resolve(thisDir, "playwright", "reporter.js");
+  // Resolve relative to this file's dist location. fileURLToPath decodes the
+  // URL, so install paths containing spaces or non-ASCII characters work.
+  return fileURLToPath(new URL("./playwright/reporter.js", import.meta.url));
 }
 
 function chunkStories(entries: Record<string, Story>): Record<string, Story>[] {
@@ -81,7 +85,11 @@ export async function runTests(
   //   - diff-only updates: need the existing baseline so stories OUTSIDE the
   //     diff are preserved (only changed stories are re-captured & overwritten).
   //   - full updates (--all): skip — every story is regenerated from scratch.
-  let baselinePromise: Promise<void> | undefined;
+  //
+  // Adapters resolve normally when no baseline exists yet, so a rejection is a
+  // real failure (credentials, network, ...). It is captured here, so it cannot
+  // surface as an unhandled rejection during the build, and rethrown in step 4.
+  let baselinePromise: Promise<{ error?: unknown }> | undefined;
   if (!options.updateSnapshots || effectiveDiffOnly) {
     const storage = await createStorageAdapter(config.storage);
     baselinePromise = storage
@@ -90,9 +98,10 @@ export async function runTests(
         destDir: snapshotDir,
         onProgress: (msg) => logger.info(msg),
       })
-      .catch(() => {
-        logger.info("No existing baselines found");
-      });
+      .then(
+        () => ({}),
+        (error: unknown) => ({ error }),
+      );
   }
 
   // 1. Build Storybook if needed
@@ -125,8 +134,23 @@ export async function runTests(
     logger.info(`${Object.keys(targetStories.entries).length} stories affected by changes`);
   }
 
-  // 4. Wait for baseline download to complete
-  await baselinePromise;
+  // 4. Wait for baseline download to complete. Continuing without baselines
+  // would report every story as "new" (or, for diff-only updates, drop the
+  // baselines of unchanged stories), so a failed download aborts the run.
+  const baselineResult = await baselinePromise;
+  if (baselineResult?.error) {
+    const { error } = baselineResult;
+    const reason =
+      error instanceof Error
+        ? error.message
+        : typeof error === "string"
+          ? error
+          : JSON.stringify(error);
+    throw new Error(
+      `Failed to download baselines from '${config.storage.provider}' storage: ${reason}\n\nError code: SW_E_BASELINE_DOWNLOAD_FAILED`,
+      { cause: error },
+    );
+  }
 
   // 5. Generate split test files for better worker distribution
   let testFilePattern: string;
@@ -200,12 +224,9 @@ export async function runTests(
 
   // 6. Generate Playwright config
   const reporterWrapperPath = path.join(tmpDir, "reporter.mjs");
-  const resolvedReporterPath = resolveReporterPath().replace(/\\/g, "/");
-  const reporterOutputDir = reportDir.replace(/\\/g, "/");
-
   await fs.writeFile(
     reporterWrapperPath,
-    `import StorywrightReporter from '${resolvedReporterPath}';\nexport default class extends StorywrightReporter {\n  constructor() { super({ outputDir: '${reporterOutputDir}' }); }\n}\n`,
+    generateReporterWrapper(resolveReporterPath(), reportDir),
   );
 
   // Determine Storybook URL

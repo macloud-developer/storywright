@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { STANDARD_BROWSERS } from "../config/types.js";
 import type { BrowserOption, StorywrightConfig } from "../config/types.js";
 
@@ -84,6 +85,21 @@ ${reporterEntries.join(",\n")}
 ${projects.join(",\n")}
 \t],
 });
+`;
+}
+
+/**
+ * Source of the module Playwright loads as the reporter: the Storywright
+ * reporter bound to the report output directory. The import uses a file URL
+ * and both values are emitted as JSON string literals, so paths containing
+ * spaces, quotes, "#" or non-ASCII characters work.
+ */
+export function generateReporterWrapper(reporterPath: string, outputDir: string): string {
+  const reporterUrl = pathToFileURL(reporterPath).href;
+  return `import StorywrightReporter from ${JSON.stringify(reporterUrl)};
+export default class extends StorywrightReporter {
+  constructor() { super({ outputDir: ${JSON.stringify(outputDir)} }); }
+}
 `;
 }
 

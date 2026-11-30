@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { buildEntry } from "../src/playwright/reporter.js";
+import { assetBaseName, buildEntry } from "../src/playwright/reporter.js";
 
 const noop = () => {};
 const assetsDir = "/tmp/assets";
@@ -193,5 +193,33 @@ describe("buildEntry — title parsing", () => {
     );
     expect(entry.story).toBe("Button");
     expect(entry.variant).toBe("default");
+  });
+});
+
+describe("buildEntry — asset file names", () => {
+  const actualFor = (title: string) =>
+    buildEntry(
+      {
+        title,
+        project: "chromium",
+        attachments: [{ name: "x-actual.png", path: "/tmp/actual.png", contentType: "image/png" }],
+      },
+      assetsDir,
+      noop,
+    ).actual;
+
+  it("gives non-ASCII titles of the same length distinct files", () => {
+    expect(actualFor("ボタン: 基本")).not.toBe(actualFor("カード: 基本"));
+  });
+
+  it("gives titles that sanitize to the same string distinct files", () => {
+    expect(actualFor("Form/Input: Default")).not.toBe(actualFor("Form-Input: Default"));
+  });
+
+  it("is stable for the same title and keeps the name URL-safe", () => {
+    expect(assetBaseName("ボタン: 基本")).toBe(assetBaseName("ボタン: 基本"));
+    expect(actualFor("Components/Button: Primary Large")).toMatch(
+      /^assets\/actual\/components-button--primary-large-[0-9a-f]{8}-chromium\.png$/,
+    );
   });
 });
