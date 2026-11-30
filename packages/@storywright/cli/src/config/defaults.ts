@@ -5,7 +5,6 @@ export const DEFAULT_CONFIG: StorywrightConfig = {
     staticDir: "storybook-static",
     buildCommand: "npx storybook build --stats-json",
     url: undefined,
-    compatibility: "auto",
   },
 
   browsers: ["chromium"],

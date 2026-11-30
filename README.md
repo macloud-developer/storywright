@@ -38,7 +38,7 @@ Storywright captures screenshots from Storybook stories, compares them with base
 ## Requirements
 
 - Node.js `>=22`
-- Storybook `>=8` (recommended)
+- Storybook `>=10`
 - Playwright `>=1.45`
 
 ## Quick Start
@@ -72,7 +72,6 @@ export default defineConfig({
   storybook: {
     staticDir: "storybook-static",
     buildCommand: "npx storybook build --stats-json",
-    compatibility: "auto", // auto | v8
   },
 
   browsers: ["chromium", "webkit"],

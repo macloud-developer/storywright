@@ -38,7 +38,7 @@ Storywright は Storybook のストーリーを自動で撮影し、ベースラ
 ## 動作要件
 
 - Node.js `>=22`
-- Storybook `>=8`（推奨）
+- Storybook `>=10`
 - Playwright `>=1.45`
 
 ## クイックスタート
@@ -72,7 +72,6 @@ export default defineConfig({
   storybook: {
     staticDir: "storybook-static",
     buildCommand: "npx storybook build --stats-json",
-    compatibility: "auto", // auto | v8
   },
 
   browsers: ["chromium", "webkit"],
