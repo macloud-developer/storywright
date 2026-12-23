@@ -1,7 +1,5 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { promisify } from "node:util";
 import { gunzip, gzip } from "node:zlib";
 import {
@@ -191,10 +189,7 @@ export class S3StorageAdapter implements StorageAdapter {
       }
 
       progress(`Extracting ${name} (${(tarBuffer.length / 1024 / 1024).toFixed(1)} MB)...`);
-      await pipeline(
-        Readable.from(tarBuffer),
-        tar.extract({ cwd: destDir }) as unknown as NodeJS.WritableStream,
-      );
+      await tar.extract({ cwd: destDir, input: tarBuffer });
     }
   }
 
