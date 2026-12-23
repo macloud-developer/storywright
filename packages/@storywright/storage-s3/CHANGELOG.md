@@ -1,5 +1,11 @@
 # @storywright/storage-s3
 
+## 2.0.1
+
+### Patch Changes
+
+- [#69](https://github.com/macloud-developer/storywright/pull/69) [`bec1454`](https://github.com/macloud-developer/storywright/commit/bec14541af819b124739377f880998300656bb6c) Thanks [@mine-laki](https://github.com/mine-laki)! - Update `tar` to v8 to fix security advisories in v7. The archive format is unchanged, so existing baselines can still be read.
+
 ## 2.0.0
 
 ### Major Changes
