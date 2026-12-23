@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { gunzipSync, gzipSync } from "node:zlib";
 import {
   DeleteObjectsCommand,
   GetObjectCommand,
@@ -190,14 +191,15 @@ describe("S3StorageAdapter — archives", () => {
     expect(readFiles(destDir)).toEqual(files);
   });
 
-  it("rejects when an archive is broken", async () => {
+  it("rejects when an archive is truncated", async () => {
     const adapter = new S3StorageAdapter({ ...baseConfig, compression: "gzip" });
     await adapter.upload({ branch: "main", sourceDir: writeFiles("source", files) });
     const [key, body] = [...objects.entries()][0];
-    objects.set(key, body.slice(0, body.length / 2));
+    const tarBuffer = gunzipSync(body);
+    objects.set(key, gzipSync(tarBuffer.subarray(0, tarBuffer.length / 2)));
 
     await expect(
       adapter.download({ branch: "main", destDir: path.join(root, "dest") }),
-    ).rejects.toThrow();
+    ).rejects.toThrow("TAR_BAD_ARCHIVE");
   });
 });
